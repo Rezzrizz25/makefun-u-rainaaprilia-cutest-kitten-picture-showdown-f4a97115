@@ -3,9 +3,9 @@
 // a tiny ginger kitten curled up inside a giant sunflower, looking up at
 // the camera with huge amber eyes in warm golden-hour light.
 //
-// The picture is baked into this repository as kitten.jpg.b64 (base64 of a
-// 1024x1024 JPEG, 248,066 bytes), so the program needs no network and
-// writes byte-identical output on every run. Run it locally with:
+// The picture is baked into this repository as kitten.jpg (a 1024x1024
+// JPEG, 248,066 bytes), so the program needs no network and writes
+// byte-identical output on every run. Run it locally with:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 // The program runs twice in the grader and both runs must write the same
 // bytes: it writes nothing time-dependent, so they do.
@@ -21,8 +21,9 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 // Create the output directory FIRST, then write only inside it.
 mkdirSync(out, { recursive: true });
 
-const b64 = readFileSync(join(here, 'kitten.jpg.b64'), 'utf8').replace(/\s+/g, '');
-const bytes = Buffer.from(b64, 'base64');
+// The kitten picture lives next to this program as a plain binary JPEG.
+// Read it as raw bytes — no decoding step, no network, no randomness.
+const bytes = readFileSync(join(here, 'kitten.jpg'));
 
 // The gate only accepts a whole PNG or JPEG, at most 1 MiB and 1024x1024.
 // This payload is a JPEG: it must start with the SOI marker FF D8.
@@ -31,6 +32,12 @@ if (bytes[0] !== 0xff || bytes[1] !== 0xd8) {
 }
 if (bytes.length > 1048576) {
   throw new Error(`kitten payload too large: ${bytes.length} bytes > 1048576`);
+}
+
+// A well-formed JPEG ends with the EOI marker FF D9. If the payload were
+// truncated in the repo, the gate would reject it — fail here instead.
+if (bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) {
+  throw new Error('kitten payload is truncated (missing FFD9 end marker)');
 }
 
 // Read the JPEG dimensions straight out of its SOF marker, so a wrongly
